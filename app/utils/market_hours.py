@@ -20,4 +20,6 @@ def get_symbol_info(symbol: str) -> dict[str, Any]:
         raise HTTPException(status_code=503, detail="Couldn't check right now")
     if not info.get("quoteType"):
         raise HTTPException(status_code=404, detail=f"Symbol '{symbol}' not found")
+    if not info.get("quoteType") == "EQUITY" and not info.get("quoteType") == "ETF":
+        raise HTTPException(status_code=400, detail=f"Symbol '{symbol}' not supported")
     return info
