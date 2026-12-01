@@ -1,21 +1,24 @@
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
-import yfinance as yf
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.stock_price import StockPrice
+from app.utils.market_data import get_symbol_info
 
 PRICE_STALE_AFTER = timedelta(minutes=1)
 
 
-def _fetch_price(symbol: str) -> Decimal:
-    ticker = yf.Ticker(symbol)
-    history = ticker.history(period="1d")
-    if history.empty:
-        raise HTTPException(status_code=404, detail=f"Symbol '{symbol}' not found")
-    return Decimal(str(round(history["Close"].iloc[-1], 2)))
+def _price_from_info(info: dict[str, Any]) -> Decimal:
+    raw = info.get("regularMarketPrice")
+    if raw is None:
+        raise HTTPException(status_code=503, detail="Couldn't get a price right now")
+    price = Decimal(str(raw))
+    if not price.is_finite() or price <= 0:
+        raise HTTPException(status_code=503, detail="Couldn't get a price right now")
+    return price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def get_current_price(symbol: str, db: Session) -> StockPrice:
@@ -25,8 +28,15 @@ def get_current_price(symbol: str, db: Session) -> StockPrice:
 
     if stock_price and now - stock_price.last_updated.replace(tzinfo=timezone.utc) < PRICE_STALE_AFTER:
         return stock_price
+    return save_price(symbol, get_symbol_info(symbol), db)
 
-    price = _fetch_price(symbol)
+
+def save_price(symbol: str, info: dict[str, Any], db: Session) -> StockPrice:
+    symbol = symbol.upper()
+    price = _price_from_info(info)
+    now = datetime.now(timezone.utc)
+
+    stock_price = db.query(StockPrice).filter(StockPrice.symbol == symbol).first()
     if stock_price:
         stock_price.current_price = price
         stock_price.last_updated = now

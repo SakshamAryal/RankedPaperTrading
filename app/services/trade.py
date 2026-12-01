@@ -8,19 +8,22 @@ from app.models.portfolio import Portfolio
 from app.models.stock import Stock
 from app.models.trade import Trade
 from app.schemas.trade import TradeCreate
-from app.utils.price import get_current_price
+from app.utils.price import save_price
 from app.models import StockPrice
-from app.utils.market_hours import get_market_state
+from app.utils.market_data import get_market_state
+from app.utils.market_data import get_symbol_info
 
 
 def execute_trade(portfolio: Portfolio, trade: TradeCreate, db: Session) -> Trade:
     symbol = trade.symbol.upper()
 
-    market_status = get_market_state(symbol)
+    info = get_symbol_info(symbol)
+    market_status = get_market_state(info)
+
     if market_status != "REGULAR":
         raise HTTPException(status_code=409, detail=f"Market closed for {symbol}")
 
-    stock_price = get_current_price(symbol, db)
+    stock_price = save_price(symbol, info, db)
     quantity = get_quantity(trade, stock_price)
     stock = db.query(Stock).filter(Stock.portfolio_id == portfolio.id, Stock.symbol == symbol).first()
 

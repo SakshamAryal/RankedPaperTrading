@@ -4,8 +4,7 @@ from fastapi import HTTPException
 from yfinance.exceptions import YFRateLimitError, YFTickerMissingError
 
 
-def get_market_state(symbol: str)->  str | None:
-    info = get_symbol_info(symbol)
+def get_market_state(info: dict[str, None])->  str | None:
     market_state = info.get("marketState")
     return market_state
 
