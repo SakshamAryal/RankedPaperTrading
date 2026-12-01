@@ -12,7 +12,7 @@ from app.models.trade import Trade
 from app.schemas.trade import TradeCreate
 from app.services import trade as trade_service
 from app.services.trade import buy, execute_trade, get_quantity, sell
-from app.utils import market_hours
+from app.utils import market_data
 
 
 def make_portfolio(cash: str) -> Portfolio:
@@ -23,9 +23,15 @@ def make_stock_price(price: str) -> StockPrice:
     return StockPrice(symbol="AAPL", current_price=Decimal(price))
 
 
+def fake_symbol_info(market_state: str, price: float = 150.0):
+    """Stands in for get_symbol_info: one Yahoo info dict carries both market state and price."""
+    info = {"quoteType": "EQUITY", "marketState": market_state, "regularMarketPrice": price}
+    return lambda symbol: info
+
+
 def test_execute_trade_unsupported_symbol(monkeypatch):
     info = {"quoteType": "CRYPTOCURRENCY", "marketState": "REGULAR"}
-    monkeypatch.setattr(market_hours.yf, "Ticker", lambda symbol: SimpleNamespace(info=info))
+    monkeypatch.setattr(market_data.yf, "Ticker", lambda symbol: SimpleNamespace(info=info))
     trade = TradeCreate(symbol="btc-usd", type="buy", quantity=Decimal("1"))
 
     # Rejected before the DB is touched, so no session is needed.
@@ -58,7 +64,7 @@ def test_buy_success_new_holding():
 
 
 def test_execute_trade_market_closed(monkeypatch):
-    monkeypatch.setattr(trade_service, "get_market_state", lambda symbol: "CLOSED")
+    monkeypatch.setattr(trade_service, "get_symbol_info", fake_symbol_info("CLOSED"))
     trade = TradeCreate(symbol="AAPL", type="buy", quantity=Decimal("1"))
 
     with pytest.raises(HTTPException) as exc:
@@ -67,8 +73,7 @@ def test_execute_trade_market_closed(monkeypatch):
 
 
 def test_execute_trade_saves_trade(monkeypatch, db, user):
-    monkeypatch.setattr(trade_service, "get_market_state", lambda symbol: "REGULAR")
-    monkeypatch.setattr(trade_service, "get_current_price", lambda symbol, db: make_stock_price("150.00"))
+    monkeypatch.setattr(trade_service, "get_symbol_info", fake_symbol_info("REGULAR", 150.0))
     portfolio = Portfolio(name="Main", cash_balance=Decimal("1000.00"), user_id=user.id)
     db.add(portfolio)
     db.commit()
