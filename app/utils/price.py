@@ -19,7 +19,7 @@ def _price_from_info(info: dict[str, Any]) -> Decimal:
 
 
 def _is_fresh(stock_price: StockPrice) -> bool:
-    age = datetime.now(timezone.utc) - stock_price.last_updated.replace(tzinfo=timezone.utc)
+    age = datetime.now(timezone.utc) - stock_price.last_updated
     return age < PRICE_STALE_AFTER
 
 
