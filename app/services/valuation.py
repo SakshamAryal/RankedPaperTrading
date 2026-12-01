@@ -5,16 +5,13 @@ from sqlalchemy.orm import Session
 from app.models import Portfolio
 from app.schemas.portfolio import PortfolioStored, PortfolioResponse
 from app.schemas.stock import HoldingResponse, StockResponse
-from app.utils.price import get_current_price
+from app.utils.price import get_current_prices
 
 
 # services/valuation.py
 def get_prices(portfolio: Portfolio, db: Session) -> dict[str, Decimal]:
-    return {
-        stock.symbol: get_current_price(stock.symbol, db).current_price
-        for stock in portfolio.stocks
-        if stock.quantity > 0
-    }
+    symbols = [stock.symbol for stock in portfolio.stocks if stock.quantity > 0]
+    return get_current_prices(symbols, db)
 
 CENT = Decimal("0.01")
 
