@@ -18,4 +18,4 @@ python-jose
 
 pydantic[email]
 
-yfinance
+yfinance==1.7.0
