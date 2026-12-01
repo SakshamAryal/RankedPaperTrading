@@ -56,6 +56,8 @@ def refresh_token(token: str = Body(...), db: Session = Depends(get_db)):
         user = db.query(User).filter(User.id == int(user_id)).first()
         if user is None:
             raise HTTPException(status_code=404, detail="User does not exist")
+        if not user.is_active:
+            raise HTTPException(status_code=403, detail="Inactive user")
 
         # create and revoke refresh tokens
         access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
