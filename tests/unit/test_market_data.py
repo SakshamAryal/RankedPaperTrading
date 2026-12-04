@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+from curl_cffi.requests.exceptions import HTTPError
 from fastapi import HTTPException
 from yfinance.exceptions import YFRateLimitError, YFTickerMissingError
 
@@ -18,6 +19,11 @@ def fake_ticker_raising(error: Exception):
     def ticker(symbol):
         raise error
     return ticker
+
+
+def yahoo_http_error(status_code: int) -> HTTPError:
+    """An HTTPError like the one yfinance raises when Yahoo answers with this status."""
+    return HTTPError(f"HTTP Error {status_code}", response=SimpleNamespace(status_code=status_code))
 
 
 def test_get_market_state_open():
@@ -47,6 +53,29 @@ def test_get_symbol_info_ticker_missing(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         get_symbol_info("FAKE")
     assert exc.value.status_code == 404
+
+
+def test_get_symbol_info_yahoo_404_is_not_found(monkeypatch):
+    monkeypatch.setattr(market_data.yf, "Ticker", fake_ticker_raising(yahoo_http_error(404)))
+    with pytest.raises(HTTPException) as exc:
+        get_symbol_info("FAKE")
+    assert exc.value.status_code == 404
+
+
+@pytest.mark.parametrize("status_code", [401, 403])
+def test_get_symbol_info_yahoo_blocked_is_503(monkeypatch, status_code):
+    monkeypatch.setattr(market_data.yf, "Ticker", fake_ticker_raising(yahoo_http_error(status_code)))
+    with pytest.raises(HTTPException) as exc:
+        get_symbol_info("AAPL")
+    assert exc.value.status_code == 503
+    assert "refusing" in exc.value.detail
+
+
+def test_get_symbol_info_yahoo_server_error_is_503(monkeypatch):
+    monkeypatch.setattr(market_data.yf, "Ticker", fake_ticker_raising(yahoo_http_error(500)))
+    with pytest.raises(HTTPException) as exc:
+        get_symbol_info("AAPL")
+    assert exc.value.status_code == 503
 
 
 def test_get_symbol_info_unexpected_error(monkeypatch):
