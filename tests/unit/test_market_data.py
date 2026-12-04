@@ -68,7 +68,7 @@ def test_get_symbol_info_yahoo_blocked_is_503(monkeypatch, status_code):
     with pytest.raises(HTTPException) as exc:
         get_symbol_info("AAPL")
     assert exc.value.status_code == 503
-    assert "refusing" in exc.value.detail
+    assert "blocking" in exc.value.detail
 
 
 def test_get_symbol_info_yahoo_server_error_is_503(monkeypatch):

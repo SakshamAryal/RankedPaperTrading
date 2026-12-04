@@ -27,7 +27,12 @@ def get_symbol_info(symbol: str) -> dict[str, Any]:
         if status == 404:
             raise HTTPException(status_code=404, detail=f"Symbol '{symbol}' not found")
         if status in (401, 403):
-            raise HTTPException(status_code=503, detail="Price provider is refusing requests from this server")
+            raise HTTPException(
+                status_code=503,
+                detail="Yahoo Finance is blocking price requests from this server. "
+                "Run the API locally for live prices: "
+                "https://github.com/SakshamAryal/RankedPaperTrading#running-locally",
+            )
         raise HTTPException(status_code=503, detail="Couldn't check right now")
     except Exception:
         raise HTTPException(status_code=503, detail="Couldn't check right now")
