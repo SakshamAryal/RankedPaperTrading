@@ -9,6 +9,8 @@ A multi-user paper-trading REST API. Each user starts with $10,000 of virtual ca
 
 **Live API:** https://rankedpapertrading.onrender.com · interactive docs at [/docs](https://rankedpapertrading.onrender.com/docs)
 
+> **Prices don't work on the live API.** Yahoo Finance blocks requests from Render's servers, so price lookups and trades there return `503`. Sign-up, login and portfolio management still work. For live prices, [run the API locally](#running-locally), where yfinance works normally.
+
 ## Highlights
 
 - **Fair returns with a unit-price model.** Each portfolio works like a small fund: deposits buy units and withdrawals redeem them at the current unit price. Return % comes from the unit price, so moving cash in or out never shows up as gain or loss.
@@ -125,13 +127,13 @@ Each test runs inside a transaction that is rolled back afterwards, so tests nev
 
 ## Example requests
 
-These run against the live API. To use a local server, set `BASE_URL=http://127.0.0.1:8000` instead.
+These run against a local server. The live API (`https://rankedpapertrading.onrender.com`) accepts the same requests, but its price lookups and trades return `503` (see above).
 
 ```bash
-BASE_URL=https://rankedpapertrading.onrender.com
+BASE_URL=http://127.0.0.1:8000
 ```
 
-Sign up and log in. Usernames are shared on the live API, so pick your own instead of `alice`:
+Sign up and log in:
 
 ```bash
 curl -X POST $BASE_URL/users \

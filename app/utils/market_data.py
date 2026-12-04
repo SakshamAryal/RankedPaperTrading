@@ -2,8 +2,13 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional
 
 import yfinance as yf
+from curl_cffi.requests.exceptions import HTTPError
 from fastapi import HTTPException
 from yfinance.exceptions import YFRateLimitError, YFTickerMissingError
+
+# Make yfinance raise HTTP errors instead of logging them and returning an empty result,
+# so a blocked request (401/403) isn't mistaken for an unknown symbol.
+yf.config.debug.hide_exceptions = False
 
 
 def get_market_state(info: dict[str, Any]) -> str | None:
@@ -17,6 +22,18 @@ def get_symbol_info(symbol: str) -> dict[str, Any]:
         raise HTTPException(status_code=503, detail="Try again later")
     except YFTickerMissingError:
         raise HTTPException(status_code=404, detail=f"Symbol '{symbol}' not found")
+    except HTTPError as e:
+        status = getattr(e.response, "status_code", None)
+        if status == 404:
+            raise HTTPException(status_code=404, detail=f"Symbol '{symbol}' not found")
+        if status in (401, 403):
+            raise HTTPException(
+                status_code=503,
+                detail="Yahoo Finance is blocking price requests from this server. "
+                "Run the API locally for live prices: "
+                "https://github.com/SakshamAryal/RankedPaperTrading#running-locally",
+            )
+        raise HTTPException(status_code=503, detail="Couldn't check right now")
     except Exception:
         raise HTTPException(status_code=503, detail="Couldn't check right now")
     if not info.get("quoteType"):
